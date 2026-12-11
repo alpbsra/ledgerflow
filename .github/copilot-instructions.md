@@ -22,6 +22,8 @@ Portfolio project, built as a modular monolith that is later split into services
 - Money is a value object (amount + currency). Never use double or float for money.
 - Module namespaces avoid reserved keywords: use `LedgerFlow.Orders`, not `LedgerFlow.Orders.Module` (analyzer rule CA1716). The assembly keeps the `.Module` suffix.
 - Use EF Core and Npgsql packages whose major version matches the .NET target (10.x for net10.0). Do not install 11.x packages.
+- Namespaces match their folders. Acronyms of three or more letters are PascalCase (`Api`, `Http`, `Json`); two-letter acronyms stay upper case (`IO`).
+- Use file-scoped namespaces.
 
 
 ## Working rules

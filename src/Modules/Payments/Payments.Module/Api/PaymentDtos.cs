@@ -1,4 +1,4 @@
-﻿namespace LedgerFlow.Payments.API;
+﻿namespace LedgerFlow.Payments.Api;
 
 internal sealed record CreatePaymentRequest(Guid OrderId, decimal Amount, string Currency);
 

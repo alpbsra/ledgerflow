@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using LedgerFlow.Payments.API;
+using LedgerFlow.Payments.Api;
 using Microsoft.Extensions.Options;
 
 namespace LedgerFlow.Payments;

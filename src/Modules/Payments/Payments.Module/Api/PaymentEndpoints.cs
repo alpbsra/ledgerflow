@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
-namespace LedgerFlow.Payments.API;
+namespace LedgerFlow.Payments.Api;
 
 internal static class PaymentEndpoints
 {

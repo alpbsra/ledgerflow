@@ -15,29 +15,35 @@ LedgerFlow is a **modular monolith**: one application and one deployment, divide
 
 - There are no cross-schema joins or foreign keys. Modules exchange data through contracts.
 
-- Boundaries will be enforced by architecture tests in CI.
+- Boundaries are enforced by architecture tests (`tests/LedgerFlow.ArchitectureTests`) that run in CI.
 
 Payments (and possibly the ledger) will be extracted into separate services once the core flow works. The reasoning is recorded in the ADRs below.
 
 ## Tech stack
 
-**Today:** .NET 10, ASP.NET Core minimal APIs, EF Core 10, PostgreSQL 17 with pgvector, Docker Compose.
+**Today:** .NET 10, ASP.NET Core minimal APIs, EF Core 10, PostgreSQL 17 with pgvector, Docker Compose, xUnit v3, Testcontainers, GitHub Actions.
 
-**Planned:** xUnit and Testcontainers, GitHub Actions, AWS (EC2, SQS, ECR, SSM Parameter Store), Terraform, OpenTelemetry, `Microsoft.Extensions.AI`.
+**Planned:** AWS (EC2, SQS, ECR, SSM Parameter Store), Terraform, OpenTelemetry, `Microsoft.Extensions.AI`.
 
 ## Project structure
 
 ```
 ledgerflow/
-├── .github/                      # Copilot instructions (CI workflows to come)
+├── .github/                      # Copilot instructions and CI workflow
 ├── docs/adr/                     # Architecture decision records
 ├── src/
 │   ├── LedgerFlow.Host/          # ASP.NET Core entry point, wires modules together
 │   ├── LedgerFlow.SharedKernel/  # Small shared building blocks
 │   └── Modules/
-│       └── Orders/
-│           ├── Orders.Contracts/ # Public surface of the module
-│           └── Orders.Module/    # Domain, infrastructure, API (internal)
+│       ├── Orders/
+│       │   ├── Orders.Contracts/ # Public surface of the module
+│       │   └── Orders.Module/    # Domain, infrastructure, API (internal)
+│       └── Payments/
+│           ├── Payments.Contracts/
+│           └── Payments.Module/
+├── tests/
+│   ├── LedgerFlow.ArchitectureTests/  # Module boundary rules
+│   └── LedgerFlow.IntegrationTests/   # API tests with WebApplicationFactory and Testcontainers
 ├── docker-compose.yml            # Local PostgreSQL
 ├── Directory.Build.props         # Shared build settings (warnings are errors)
 └── global.json                   # Pinned SDK version
@@ -58,12 +64,12 @@ ledgerflow/
 1. **Clone and restore tools**
 
    ```powershell
-   git clone https://github.com/YOUR-USERNAME/ledgerflow.git
+   git clone https://github.com/alpbsra/ledgerflow.git
    cd ledgerflow
    dotnet tool restore
    ```
 
-   `dotnet tool restore` installs the EF Core command-line tool at the version pinned in `.config/dotnet-tools.json`.
+   `dotnet tool restore` installs the EF Core command-line tool at the version pinned in `dotnet-tools.json`.
 
 2. **Start PostgreSQL** (pgvector image)
 
@@ -78,13 +84,11 @@ ledgerflow/
 
    ```powershell
    $env:ASPNETCORE_ENVIRONMENT = "Development"
-   dotnet ef database update --project src/Modules/Orders/Orders.Module --startup-project src/LedgerFlow.Host
-dotnet ef database update --project src/Modules/Orders/Orders.Module --startup-project src/LedgerFlow.Host --context OrdersDbContext
-dotnet ef database update --project src/Modules/Payments/Payments.Module --startup-project src/LedgerFlow.Host --context PaymentsDbContext
+   dotnet ef database update --project src/Modules/Orders/Orders.Module --startup-project src/LedgerFlow.Host --context OrdersDbContext
+   dotnet ef database update --project src/Modules/Payments/Payments.Module --startup-project src/LedgerFlow.Host --context PaymentsDbContext
    ```
 
-   Each module owns its own schema and migration history, so this creates the `orders` schema. Further modules will add their own command here.
-
+   Each module owns its own schema and migration history, so these commands create the `orders` and `payments` schemas. Each new module adds its own command here.
 
 4. **Run the API**
 
@@ -96,7 +100,7 @@ dotnet ef database update --project src/Modules/Payments/Payments.Module --start
 
 5. **Try it**
 
-   Open `src/LedgerFlow.Host/orders.http` in Visual Studio or VS Code (REST Client extension) and send the requests, or check the module at `/orders/ping`.
+   Open `src/LedgerFlow.Host/orders.http` or `payments.http` in Visual Studio or VS Code (REST Client extension) and send the requests, or check a module at `/orders/ping` or `/payments/ping`.
 
 ### Stop and clean up
 
@@ -163,6 +167,9 @@ Log messages for domain events use `[LoggerMessage]` source generation. Event id
 | `POST` | `/orders` | Create an order | `201` with a `Location` header, `400` for invalid input |
 | `GET` | `/orders/{id}` | Get an order by id | `200`, `404` |
 | `GET` | `/orders/ping` | Module health check | `200` |
+| `POST` | `/payments` | Create a payment for an order | `201` with a `Location` header, `400` for invalid input |
+| `GET` | `/payments/{id}` | Get a payment by id | `200`, `404` |
+| `GET` | `/payments/ping` | Module health check | `200` |
 
 Example request:
 

@@ -1,7 +1,7 @@
 ﻿using LedgerFlow.Payments.Domain;
 using Microsoft.Extensions.Logging;
 
-namespace LedgerFlow.Payments.API;
+namespace LedgerFlow.Payments.Api;
 
 internal static partial class PaymentLog
 {

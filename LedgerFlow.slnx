@@ -21,5 +21,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/LedgerFlow.ArchitectureTests/LedgerFlow.ArchitectureTests.csproj" />
     <Project Path="tests/LedgerFlow.IntegrationTests/LedgerFlow.IntegrationTests.csproj" />
+    <Project Path="tests/LedgerFlow.UnitTests/LedgerFlow.UnitTests.csproj" />
   </Folder>
 </Solution>

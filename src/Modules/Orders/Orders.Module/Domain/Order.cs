@@ -1,4 +1,6 @@
-﻿namespace LedgerFlow.Orders.Domain;
+﻿using LedgerFlow.SharedKernel;
+
+namespace LedgerFlow.Orders.Domain;
 
 internal sealed class Order
 {
@@ -11,28 +13,19 @@ internal sealed class Order
 
     public OrderStatus Status { get; private set; }
 
-    public decimal TotalAmount { get; private set; }
-
-    public string Currency { get; private set; } = string.Empty;
+    public Money Total { get; private set; } = null!;
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    public static Order Create(decimal totalAmount, string currency)
+    public static Order Create(Money total)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(totalAmount);
-        ArgumentException.ThrowIfNullOrWhiteSpace(currency);
-
-        if (currency.Length != 3)
-        {
-            throw new ArgumentException("Currency must be a 3-letter ISO code.", nameof(currency));
-        }
+        ArgumentNullException.ThrowIfNull(total);
 
         return new Order
         {
             Id = Guid.CreateVersion7(),
             Status = OrderStatus.Pending,
-            TotalAmount = totalAmount,
-            Currency = currency.ToUpperInvariant(),
+            Total = total,
             CreatedAt = DateTimeOffset.UtcNow
         };
     }

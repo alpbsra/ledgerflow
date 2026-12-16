@@ -1,4 +1,6 @@
-﻿namespace LedgerFlow.SharedKernel;
+﻿using System.Net.NetworkInformation;
+
+namespace LedgerFlow.SharedKernel;
 
 public sealed record Money
 {
@@ -20,13 +22,13 @@ public sealed record Money
         ArgumentOutOfRangeException.ThrowIfNegative(amount);
         ArgumentException.ThrowIfNullOrWhiteSpace(currency);
 
-        if (amount != decimal.Round(amount, 2))
+        if (!HasValidPrecision(amount))
         {
             throw new ArgumentException("Amount cannot have more than two decimal places.", nameof(amount));
         }
 
         var code = currency.ToUpperInvariant();
-        if (!SupportedCurrencies.Contains(code))
+        if (!IsSupportedCurrency(code))
         {
             throw new ArgumentException($"Currency '{currency}' is not supported.", nameof(currency));
         }
@@ -55,6 +57,16 @@ public sealed record Money
         }
 
         return new Money(Amount - other.Amount, Currency);
+    }
+
+    public static bool IsSupportedCurrency(string? currency)
+    {
+        return !string.IsNullOrWhiteSpace(currency) && SupportedCurrencies.Contains(currency.ToUpperInvariant());
+    }
+
+    public static bool HasValidPrecision(decimal amount)
+    {
+        return amount == decimal.Round(amount, 2);
     }
 
     private void EnsureSameCurrency(Money other)

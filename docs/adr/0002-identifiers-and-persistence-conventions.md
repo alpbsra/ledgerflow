@@ -1,8 +1,7 @@
 # ADR 0002: Identifiers and persistence conventions
 
 ## Status
-Accepted (2026-11-11). The money representation is interim and will be superseded
-when the Money value object is introduced.
+Accepted (2026-11-11). The Money section is superseded by ADR 0004 (2026-12-16).
 
 ## Context
 Every module stores data in PostgreSQL through EF Core. We need consistent rules for

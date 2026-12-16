@@ -1,4 +1,6 @@
-﻿namespace LedgerFlow.Payments.Domain;
+﻿using LedgerFlow.SharedKernel;
+
+namespace LedgerFlow.Payments.Domain;
 
 internal sealed class Payment
 {
@@ -12,25 +14,19 @@ internal sealed class Payment
 
     public PaymentStatus Status { get; private set; }
 
-    public decimal Amount { get; private set; }
+    public Money Amount { get; private set; } = null!;
 
-    public string Currency { get; private set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; private set; }
 
-    public DateTime CreatedAt { get; private set; }
-
-    public static Payment Create(Guid orderId, decimal amount, string currency)
+    public static Payment Create(Guid orderId, Money amount)
     {
         if (orderId == Guid.Empty)
         {
             throw new ArgumentException("Order id is required.", nameof(orderId));
         }
-        ArgumentOutOfRangeException.ThrowIfNegative(amount);
-        ArgumentException.ThrowIfNullOrWhiteSpace(currency);
 
-        if (currency.Length != 3)
-        {
-            throw new ArgumentException("Currency must be a 3-letter ISO code.", nameof(currency));
-        }
+        ArgumentNullException.ThrowIfNull(amount);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(amount.Amount, 0m);
 
         return new Payment
         {
@@ -38,8 +34,7 @@ internal sealed class Payment
             OrderId = orderId,
             Status = PaymentStatus.Created,
             Amount = amount,
-            Currency = currency.ToUpperInvariant(),
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
     }
 }

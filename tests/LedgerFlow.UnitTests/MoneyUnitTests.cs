@@ -6,6 +6,15 @@ public sealed class MoneyUnitTests
 {
     public static TheoryData<decimal> AmountsWithTooManyDecimals => new() { 0.001m, 10.005m };
 
+    public static TheoryData<decimal, bool> PrecisionCases => new()
+    {
+        { 10m, true },
+        { 10.5m, true },
+        { 10.50m, true },
+        { 0.001m, false },
+        { 10.005m, false },
+    };
+
     [Fact]
     public void MoneyCanBeCreatedSuccessfully()
     {
@@ -162,5 +171,28 @@ public sealed class MoneyUnitTests
 
         // Act & Assert
         Assert.Throws<InvalidOperationException>(() => money.Subtract(otherMoney));
+    }
+
+    [Theory]
+    [InlineData("EUR", true)]
+    [InlineData("eur", true)]
+    [InlineData("TRY", true)]
+    [InlineData("XYZ", false)]
+    [InlineData("JPY", false)]
+    [InlineData("", false)]
+    [InlineData(" ", false)]
+    [InlineData(null, false)]
+    public void IsSupportedCurrencyChecksTheAllowlist(string? currency, bool expected)
+    {
+        // Act & Assert
+        Assert.Equal(expected, Money.IsSupportedCurrency(currency));
+    }
+
+    [Theory]
+    [MemberData(nameof(PrecisionCases))]
+    public void HasValidPrecisionAllowsAtMostTwoDecimalPlaces(decimal amount, bool expected)
+    {
+        // Act & Assert
+        Assert.Equal(expected, Money.HasValidPrecision(amount));
     }
 }

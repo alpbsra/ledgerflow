@@ -21,8 +21,11 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
             entity.HasKey(p => p.Id);
             entity.Property(p => p.Id).ValueGeneratedNever();
             entity.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
-            entity.Property(p => p.Amount).HasPrecision(18, 2);
-            entity.Property(p => p.Currency).HasMaxLength(3);
+            entity.ComplexProperty(p => p.Amount, money =>
+            {
+                money.Property(m => m.Amount).HasColumnName("Amount").HasPrecision(18, 2);
+                money.Property(m => m.Currency).HasColumnName("Currency").HasMaxLength(3);
+            });
             entity.HasIndex(p => p.OrderId);
         });
     }

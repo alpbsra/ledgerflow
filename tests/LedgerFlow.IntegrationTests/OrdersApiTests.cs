@@ -10,6 +10,12 @@ public sealed class OrdersApiTests(LedgerFlowFactory factory)
 
     private sealed record OrderDto(Guid Id, string Status, decimal TotalAmount, string Currency);
 
+    public static TheoryData<decimal, string> InvalidMoney => new()
+    {
+        { 10.005m, "EUR" },
+        { 10m, "XYZ" },
+    };
+
     [Fact]
     public async Task CreatingAnOrderReturnsCreatedAndItCanBeFetched()
     {
@@ -50,5 +56,17 @@ public sealed class OrdersApiTests(LedgerFlowFactory factory)
         var response = await _client.GetAsync($"/orders/{Guid.NewGuid()}", ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidMoney))]
+    public async Task CreatingAnOrderWithInvalidMoneyReturnsBadRequest(decimal totalAmount, string currency)
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        var response = await _client.PostAsJsonAsync(
+            "/orders", new { totalAmount, currency }, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }

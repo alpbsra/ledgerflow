@@ -1,5 +1,6 @@
 ﻿using LedgerFlow.Orders.Domain;
 using LedgerFlow.Orders.Infrastructure;
+using LedgerFlow.SharedKernel;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -30,7 +31,7 @@ internal static class OrderEndpoints
             return Results.ValidationProblem(errors);
         }
 
-        var order = Order.Create(request.TotalAmount, request.Currency);
+        var order = Order.Create(Money.Create(request.TotalAmount, request.Currency));
 
         db.Orders.Add(order);
         await db.SaveChangesAsync(cancellationToken);
@@ -61,15 +62,18 @@ internal static class OrderEndpoints
         {
             errors[nameof(request.TotalAmount)] = ["Total amount cannot be negative."];
         }
-
-        if (string.IsNullOrWhiteSpace(request.Currency) || request.Currency.Length != 3)
+        if (!Money.HasValidPrecision(request.TotalAmount))
         {
-            errors[nameof(request.Currency)] = ["Currency must be a 3-letter ISO code."];
+            errors[nameof(request.TotalAmount)] = ["Total amount cannot have more than two decimal places."];
+        }
+        if (!Money.IsSupportedCurrency(request.Currency))
+        {
+            errors[nameof(request.Currency)] = ["Currency must be one of the supported currencies (EUR, USD, GBP, TRY)."];
         }
 
         return errors;
     }
 
     private static OrderResponse ToResponse(Order order) =>
-        new(order.Id, order.Status.ToString(), order.TotalAmount, order.Currency, order.CreatedAt);
+        new(order.Id, order.Status.ToString(), order.Total.Amount, order.Total.Currency, order.CreatedAt);
 }

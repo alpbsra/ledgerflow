@@ -1,5 +1,6 @@
 ﻿using LedgerFlow.Payments.Domain;
 using LedgerFlow.Payments.Infrastructure;
+using LedgerFlow.SharedKernel;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -28,7 +29,7 @@ internal static class PaymentEndpoints
         {
             return Results.ValidationProblem(errors);
         }
-        var payment = Payment.Create(request.OrderId, request.Amount, request.Currency);
+        var payment = Payment.Create(request.OrderId, Money.Create(request.Amount, request.Currency));
         db.Payments.Add(payment);
         await db.SaveChangesAsync(cancellationToken);
 
@@ -56,17 +57,21 @@ internal static class PaymentEndpoints
         {
             errors[nameof(request.OrderId)] = ["Order ID cannot be empty."];
         }
-        if (request.Amount < 0)
+        if (request.Amount <= 0)
         {
-            errors[nameof(request.Amount)] = ["Amount cannot be negative."];
+            errors[nameof(request.Amount)] = ["Amount must be greater than 0."];
         }
-        if (string.IsNullOrWhiteSpace(request.Currency) || request.Currency.Length != 3)
+        if (!Money.HasValidPrecision(request.Amount))
         {
-            errors[nameof(request.Currency)] = ["Currency must be a valid ISO 4217 currency code."];
+            errors[nameof(request.Amount)] = ["Amount cannot have more than two decimal places."];
+        }
+        if (!Money.IsSupportedCurrency(request.Currency))
+        {
+            errors[nameof(request.Currency)] = ["Currency must be one of the supported currencies (EUR, USD, GBP, TRY)."];
         }
         return errors;
     }
 
     private static PaymentResponse ToResponse(Payment payment) =>
-        new(payment.Id, payment.OrderId, payment.Status.ToString(), payment.Amount, payment.Currency, payment.CreatedAt);
+        new(payment.Id, payment.OrderId, payment.Status.ToString(), payment.Amount.Amount, payment.Amount.Currency, payment.CreatedAt);
 }

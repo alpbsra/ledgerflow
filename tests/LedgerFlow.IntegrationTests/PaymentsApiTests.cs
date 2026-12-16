@@ -10,6 +10,13 @@ public sealed class PaymentsApiTests(LedgerFlowFactory factory)
 
     private sealed record PaymentDto(Guid Id, Guid OrderId, string Status, decimal Amount, string Currency);
 
+    public static TheoryData<decimal, string> InvalidMoney => new()
+    {
+        { 10.005m, "EUR" },
+        { 10m, "XYZ" },
+        { 0m, "EUR" },
+    };
+
     [Fact]
     public async Task CreatingAPaymentReturnsCreatedAndItCanBeFetched()
     {
@@ -53,4 +60,15 @@ public sealed class PaymentsApiTests(LedgerFlowFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Theory]
+    [MemberData(nameof(InvalidMoney))]
+    public async Task CreatingAPaymentWithInvalidMoneyReturnsBadRequest(decimal amount, string currency)
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        var response = await _client.PostAsJsonAsync(
+            "/payments", new { orderId = Guid.NewGuid(), amount, currency }, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
 }

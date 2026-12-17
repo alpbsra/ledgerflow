@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\LedgerFlow.SharedKernel\LedgerFlow.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Payments\Payments.Module\LedgerFlow.Payments.Module.csproj" />
   </ItemGroup>
 
 </Project>

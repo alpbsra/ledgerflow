@@ -17,4 +17,9 @@
     <RootNamespace>LedgerFlow.Payments</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="LedgerFlow.UnitTests" />
+    <InternalsVisibleTo Include="LedgerFlow.IntegrationTests" />
+  </ItemGroup>
+
 </Project>

@@ -75,6 +75,7 @@ public sealed class PaymentTests
 
         var change = Assert.Single(payment.StatusChanges);
         Assert.Equal(payment.Id, change.PaymentId);
+        Assert.Equal(1, change.Sequence);
         Assert.Null(change.FromStatus);
         Assert.Equal(PaymentStatus.Created, change.ToStatus);
         Assert.Equal(payment.CreatedAt, change.OccurredAt);
@@ -116,6 +117,7 @@ public sealed class PaymentTests
             Assert.Equal(historyCountBefore + 1, payment.StatusChanges.Count);
 
             var last = payment.StatusChanges.Last();
+            Assert.Equal(historyCountBefore + 1, last.Sequence);
             Assert.Equal(Parse(from), last.FromStatus);
             Assert.Equal(ActionTargets[action], last.ToStatus);
         }
@@ -142,10 +144,10 @@ public sealed class PaymentTests
         // Assert
         Assert.Collection(
             payment.StatusChanges,
-            change => AssertChange(change, null, PaymentStatus.Created),
-            change => AssertChange(change, PaymentStatus.Created, PaymentStatus.Pending),
-            change => AssertChange(change, PaymentStatus.Pending, PaymentStatus.Authorized),
-            change => AssertChange(change, PaymentStatus.Authorized, PaymentStatus.Captured));
+            change => AssertChange(change, 1, null, PaymentStatus.Created),
+            change => AssertChange(change, 2, PaymentStatus.Created, PaymentStatus.Pending),
+            change => AssertChange(change, 3, PaymentStatus.Pending, PaymentStatus.Authorized),
+            change => AssertChange(change, 4, PaymentStatus.Authorized, PaymentStatus.Captured));
     }
 
     [Fact]
@@ -303,8 +305,9 @@ public sealed class PaymentTests
 
     private static PaymentStatus Parse(string status) => Enum.Parse<PaymentStatus>(status);
 
-    private static void AssertChange(PaymentStatusChange change, PaymentStatus? from, PaymentStatus to)
+    private static void AssertChange(PaymentStatusChange change, int sequence, PaymentStatus? from, PaymentStatus to)
     {
+        Assert.Equal(sequence, change.Sequence);
         Assert.Equal(from, change.FromStatus);
         Assert.Equal(to, change.ToStatus);
     }

@@ -43,7 +43,7 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
             entity.Property(c => c.FromStatus).HasConversion<string>().HasMaxLength(20);
             entity.Property(c => c.ToStatus).HasConversion<string>().HasMaxLength(20);
             entity.Property(c => c.Reason).HasMaxLength(PaymentStatusChange.ReasonMaxLength);
-            entity.HasIndex(c => c.PaymentId);
+            entity.HasIndex(c => new { c.PaymentId, c.Sequence }).IsUnique();
         });
     }
 }

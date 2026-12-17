@@ -26,6 +26,7 @@ namespace LedgerFlow.Payments.Infrastructure.Migrations
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     PaymentId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Sequence = table.Column<int>(type: "integer", nullable: false),
                     FromStatus = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
                     ToStatus = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     Reason = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
@@ -51,10 +52,11 @@ namespace LedgerFlow.Payments.Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_payment_status_changes_PaymentId",
+                name: "IX_payment_status_changes_PaymentId_Sequence",
                 schema: "payments",
                 table: "payment_status_changes",
-                column: "PaymentId");
+                columns: new[] { "PaymentId", "Sequence" },
+                unique: true);
         }
 
         /// <inheritdoc />

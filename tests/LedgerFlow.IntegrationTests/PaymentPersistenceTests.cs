@@ -51,19 +51,48 @@ public sealed class PaymentPersistenceTests(LedgerFlowFactory factory)
             Assert.Equal(PaymentStatus.Captured, stored.Status);
             Assert.Equal(providerReference, stored.ProviderReference);
             Assert.Equal(42.50m, stored.Amount.Amount);
-            Assert.Equal(4, stored.StatusChanges.Count);
 
-            // Walk the chain from the creation row, so the check does not depend on row order.
-            var expectedChain = new PaymentStatus?[]
-            {
-                null, PaymentStatus.Created, PaymentStatus.Pending, PaymentStatus.Authorized, PaymentStatus.Captured
-            };
+            // Sequence gives the order; the database does not promise any row order by itself.
+            int[] expectedSequences = [1, 2, 3, 4];
+            PaymentStatus[] expectedStatuses =
+                [PaymentStatus.Created, PaymentStatus.Pending, PaymentStatus.Authorized, PaymentStatus.Captured];
 
-            for (var i = 0; i < expectedChain.Length - 1; i++)
-            {
-                var step = Assert.Single(stored.StatusChanges, c => c.FromStatus == expectedChain[i]);
-                Assert.Equal(expectedChain[i + 1], step.ToStatus);
-            }
+            var history = stored.StatusChanges.OrderBy(c => c.Sequence).ToList();
+            Assert.Equal(expectedSequences, history.Select(c => c.Sequence));
+            Assert.Equal(expectedStatuses, history.Select(c => c.ToStatus));
+            Assert.Null(history[0].FromStatus);
+        }
+    }
+
+    [Fact]
+    public async Task TransitionWithoutLoadedHistoryIsRejectedByTheDatabase()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var payment = Payment.Create(Guid.NewGuid(), Money.Create(15m, "EUR"));
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PaymentsDbContext>();
+            db.Payments.Add(payment);
+            await db.SaveChangesAsync(ct);
+        }
+
+        // Loaded WITHOUT Include: the new row gets Sequence 1 again, which the unique index rejects.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PaymentsDbContext>();
+            var loaded = await db.Payments.SingleAsync(p => p.Id == payment.Id, ct);
+
+            loaded.Submit($"fake_{Guid.NewGuid():N}");
+            await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(ct));
+        }
+
+        // The whole save was rolled back: the status did not change either.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PaymentsDbContext>();
+            var stored = await db.Payments.AsNoTracking().SingleAsync(p => p.Id == payment.Id, ct);
+            Assert.Equal(PaymentStatus.Created, stored.Status);
         }
     }
 

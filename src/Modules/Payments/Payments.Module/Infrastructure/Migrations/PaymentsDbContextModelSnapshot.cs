@@ -89,6 +89,9 @@ namespace LedgerFlow.Payments.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ToStatus")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -96,7 +99,8 @@ namespace LedgerFlow.Payments.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PaymentId");
+                    b.HasIndex("PaymentId", "Sequence")
+                        .IsUnique();
 
                     b.ToTable("payment_status_changes", "payments");
                 });

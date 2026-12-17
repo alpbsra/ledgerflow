@@ -110,6 +110,8 @@ internal sealed class Payment
         RecordStatusChange(from, target, reason, DateTimeOffset.UtcNow);
     }
 
+    // Requires the full history to be loaded (Include) when the payment comes from the database.
+    // Otherwise the next sequence number repeats an existing one, and the unique index rejects the save.
     private void RecordStatusChange(PaymentStatus? from, PaymentStatus to, string? reason, DateTimeOffset occurredAt) =>
-        _statusChanges.Add(PaymentStatusChange.Record(Id, from, to, reason, occurredAt));
+        _statusChanges.Add(PaymentStatusChange.Record(Id, _statusChanges.Count + 1, from, to, reason, occurredAt));
 }

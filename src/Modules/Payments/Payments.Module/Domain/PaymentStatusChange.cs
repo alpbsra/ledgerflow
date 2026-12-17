@@ -14,6 +14,9 @@ internal sealed class PaymentStatusChange
 
     public Guid PaymentId { get; private set; }
 
+    // Position in the payment's history: 1, 2, 3... Unique per payment.
+    public int Sequence { get; private set; }
+
     // Null only for the first row, when the payment is created.
     public PaymentStatus? FromStatus { get; private set; }
 
@@ -25,6 +28,7 @@ internal sealed class PaymentStatusChange
 
     internal static PaymentStatusChange Record(
         Guid paymentId,
+        int sequence,
         PaymentStatus? from,
         PaymentStatus to,
         string? reason,
@@ -33,6 +37,7 @@ internal sealed class PaymentStatusChange
         {
             Id = Guid.CreateVersion7(),
             PaymentId = paymentId,
+            Sequence = sequence,
             FromStatus = from,
             ToStatus = to,
             Reason = reason,

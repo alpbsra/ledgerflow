@@ -3,5 +3,10 @@
 internal enum PaymentStatus
 {
     Created,
+    Pending,
+    Authorized,
+    Captured,
+    Voided,
+    Failed
 }
 

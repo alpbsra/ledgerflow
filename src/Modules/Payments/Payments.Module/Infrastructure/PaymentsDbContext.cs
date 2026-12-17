@@ -26,7 +26,24 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
                 money.Property(m => m.Amount).HasColumnName("Amount").HasPrecision(18, 2);
                 money.Property(m => m.Currency).HasColumnName("Currency").HasMaxLength(3);
             });
+            entity.Property(p => p.ProviderReference).HasMaxLength(Payment.ProviderReferenceMaxLength);
             entity.HasIndex(p => p.OrderId);
+            entity.HasIndex(p => p.ProviderReference).IsUnique();
+            entity.HasMany(p => p.StatusChanges)
+                .WithOne()
+                .HasForeignKey(c => c.PaymentId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PaymentStatusChange>(entity =>
+        {
+            entity.ToTable("payment_status_changes");
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.Id).ValueGeneratedNever();
+            entity.Property(c => c.FromStatus).HasConversion<string>().HasMaxLength(20);
+            entity.Property(c => c.ToStatus).HasConversion<string>().HasMaxLength(20);
+            entity.Property(c => c.Reason).HasMaxLength(PaymentStatusChange.ReasonMaxLength);
+            entity.HasIndex(c => c.PaymentId);
         });
     }
 }

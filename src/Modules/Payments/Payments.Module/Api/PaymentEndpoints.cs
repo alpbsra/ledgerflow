@@ -1,4 +1,5 @@
 ﻿using LedgerFlow.Payments.Domain;
+using LedgerFlow.Payments.Application;
 using LedgerFlow.Payments.Infrastructure;
 using LedgerFlow.SharedKernel;
 using Microsoft.AspNetCore.Builder;

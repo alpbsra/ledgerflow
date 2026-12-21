@@ -1,5 +1,4 @@
-﻿
-using LedgerFlow.Payments.Infrastructure;
+﻿using LedgerFlow.Payments.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -8,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using LedgerFlow.Payments.Api;
 using Microsoft.Extensions.Options;
+using LedgerFlow.Payments.Application;
 
 namespace LedgerFlow.Payments;
 
@@ -33,6 +33,8 @@ public static class PaymentsModule
                 databaseOptions.ConnectionString,
                 npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", PaymentsDbContext.Schema));
         });
+        services.AddSingleton<IPaymentProvider, FakePaymentProvider>();
+        services.AddScoped<PaymentService>();
         return services;
     }
 

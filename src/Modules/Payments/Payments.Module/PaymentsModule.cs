@@ -48,6 +48,9 @@ public static class PaymentsModule
         group.MapGet("/ping", () => Results.Ok(new { module = "payments", status = "alive" }));
         PaymentEndpoints.Map(group);
 
+        var providerGroup = app.MapGroup("/payment-provider").WithTags("Payment provider");
+        ProviderCallbackEndpoints.Map(providerGroup);
+
         return app;
     }
 

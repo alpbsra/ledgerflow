@@ -5,8 +5,7 @@ namespace LedgerFlow.Payments.Application;
 
 internal static partial class PaymentLog
 {
-    [LoggerMessage(EventId = 2001, Level = LogLevel.Information, Message = "Payment created {PaymentId} and status {Status}")]
-    public static partial void PaymentCreated(ILogger logger, Guid paymentId, PaymentStatus status);
+    // EventId 2001 (payment created) was retired when creation and submission became one step (2002).
 
     [LoggerMessage(EventId = 2002, Level = LogLevel.Information, Message = "Payment {PaymentId} submitted to the provider with reference {ProviderReference}")]
     public static partial void PaymentSubmitted(ILogger logger, Guid paymentId, string providerReference);

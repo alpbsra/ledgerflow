@@ -1,12 +1,11 @@
-﻿using LedgerFlow.Payments.Domain;
-using LedgerFlow.Payments.Application;
+﻿using LedgerFlow.Payments.Application;
+using LedgerFlow.Payments.Domain;
 using LedgerFlow.Payments.Infrastructure;
 using LedgerFlow.SharedKernel;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace LedgerFlow.Payments.Api;
 
@@ -15,14 +14,16 @@ internal static class PaymentEndpoints
     public static void Map(RouteGroupBuilder group)
     {
         ArgumentNullException.ThrowIfNull(group);
+
         group.MapPost("/", CreatePaymentAsync);
         group.MapGet("/{id:guid}", GetPaymentAsync).WithName("GetPayment");
+        group.MapPost("/{id:guid}/capture", CapturePaymentAsync);
+        group.MapPost("/{id:guid}/void", VoidPaymentAsync);
     }
 
     private static async Task<IResult> CreatePaymentAsync(
         CreatePaymentRequest request,
-        PaymentsDbContext db,
-        ILoggerFactory loggerFactory,
+        PaymentService paymentService,
         CancellationToken cancellationToken)
     {
         var errors = Validate(request);
@@ -30,12 +31,11 @@ internal static class PaymentEndpoints
         {
             return Results.ValidationProblem(errors);
         }
-        var payment = Payment.Create(request.OrderId, Money.Create(request.Amount, request.Currency));
-        db.Payments.Add(payment);
-        await db.SaveChangesAsync(cancellationToken);
 
-        var logger = loggerFactory.CreateLogger("LedgerFlow.Payments");
-        PaymentLog.PaymentCreated(logger, payment.Id, payment.Status);
+        var payment = await paymentService.CreateAsync(
+            request.OrderId,
+            Money.Create(request.Amount, request.Currency),
+            cancellationToken);
 
         return Results.CreatedAtRoute("GetPayment", new { id = payment.Id }, ToResponse(payment));
     }
@@ -48,8 +48,32 @@ internal static class PaymentEndpoints
         var payment = await db.Payments
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+
         return payment is null ? Results.NotFound() : Results.Ok(ToResponse(payment));
     }
+
+    private static async Task<IResult> CapturePaymentAsync(
+        Guid id,
+        PaymentService paymentService,
+        CancellationToken cancellationToken) =>
+        ToHttpResult(await paymentService.CaptureAsync(id, cancellationToken), "captured");
+
+    private static async Task<IResult> VoidPaymentAsync(
+        Guid id,
+        PaymentService paymentService,
+        CancellationToken cancellationToken) =>
+        ToHttpResult(await paymentService.VoidAsync(id, cancellationToken), "voided");
+
+    private static IResult ToHttpResult(PaymentOperationResult result, string action) => result.Status switch
+    {
+        PaymentOperationStatus.Ok => Results.Ok(ToResponse(result.Payment!)),
+        PaymentOperationStatus.NotFound => Results.NotFound(),
+        PaymentOperationStatus.NotAllowed => Results.Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "The payment's current status does not allow this action.",
+            detail: $"Payment {result.Payment!.Id} is {result.Payment!.Status} and cannot be {action}."),
+        _ => throw new InvalidOperationException($"Unexpected payment operation result: {result.Status}."),
+    };
 
     private static Dictionary<string, string[]> Validate(CreatePaymentRequest request)
     {
@@ -74,5 +98,12 @@ internal static class PaymentEndpoints
     }
 
     private static PaymentResponse ToResponse(Payment payment) =>
-        new(payment.Id, payment.OrderId, payment.Status.ToString(), payment.Amount.Amount, payment.Amount.Currency, payment.CreatedAt);
+        new(
+            payment.Id,
+            payment.OrderId,
+            payment.Status.ToString(),
+            payment.Amount.Amount,
+            payment.Amount.Currency,
+            payment.ProviderReference,
+            payment.CreatedAt);
 }

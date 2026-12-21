@@ -1,6 +1,7 @@
 @host = http://localhost:5165
 
-### Create a payment (use any GUID as the order id for now)
+### Create a payment (any GUID as the order id for now). Starts as Pending with a fake provider reference.
+# @name createPayment
 POST {{host}}/payments
 Content-Type: application/json
 
@@ -10,8 +11,33 @@ Content-Type: application/json
   "currency": "eur"
 }
 
-### Get a payment (paste the id from the response above)
-GET {{host}}/payments/01a1d015-629b-7933-8efa-b59abc310bca
+### Get the payment created above
+GET {{host}}/payments/{{createPayment.response.body.$.id}}
+
+### Provider callback: the bank authorized it (Pending -> Authorized)
+POST {{host}}/payment-provider/callbacks
+Content-Type: application/json
+
+{
+  "providerReference": "{{createPayment.response.body.$.providerReference}}",
+  "outcome": "authorized"
+}
+
+### Provider callback: the bank declined it (Pending -> Failed). Use instead of the one above.
+POST {{host}}/payment-provider/callbacks
+Content-Type: application/json
+
+{
+  "providerReference": "{{createPayment.response.body.$.providerReference}}",
+  "outcome": "failed",
+  "reason": "Insufficient funds"
+}
+
+### Capture (Authorized -> Captured). Returns 409 if the payment is not Authorized.
+POST {{host}}/payments/{{createPayment.response.body.$.id}}/capture
+
+### Void (Authorized -> Voided). Returns 409 if the payment is not Authorized.
+POST {{host}}/payments/{{createPayment.response.body.$.id}}/void
 
 ### Invalid payment (should return 400)
 POST {{host}}/payments
@@ -25,3 +51,12 @@ Content-Type: application/json
 
 ### Unknown payment (should return 404)
 GET {{host}}/payments/00000000-0000-0000-0000-000000000000
+
+### Callback for an unknown reference (should return 404)
+POST {{host}}/payment-provider/callbacks
+Content-Type: application/json
+
+{
+  "providerReference": "fake_unknown",
+  "outcome": "authorized"
+}

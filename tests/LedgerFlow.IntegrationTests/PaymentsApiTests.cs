@@ -8,7 +8,8 @@ public sealed class PaymentsApiTests(LedgerFlowFactory factory)
 {
     private readonly HttpClient _client = factory.CreateClient();
 
-    private sealed record PaymentDto(Guid Id, Guid OrderId, string Status, decimal Amount, string Currency);
+    private sealed record PaymentDto(
+        Guid Id, Guid OrderId, string Status, decimal Amount, string Currency, string? ProviderReference);
 
     public static TheoryData<decimal, string> InvalidMoney => new()
     {
@@ -33,7 +34,8 @@ public sealed class PaymentsApiTests(LedgerFlowFactory factory)
 
         Assert.NotNull(createdPayment);
         Assert.Equal(orderId, createdPayment.OrderId);
-        Assert.Equal("Created", createdPayment.Status);
+        Assert.Equal("Pending", createdPayment.Status);
+        Assert.StartsWith("fake_", createdPayment.ProviderReference, StringComparison.Ordinal);
         Assert.Equal(125.50m, createdPayment.Amount);
         Assert.Equal("EUR", createdPayment.Currency);
 

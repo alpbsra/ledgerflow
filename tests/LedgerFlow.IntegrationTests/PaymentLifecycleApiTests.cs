@@ -69,7 +69,7 @@ public sealed class PaymentLifecycleApiTests(LedgerFlowFactory factory)
         var response = await _client.PostAsync($"/payments/{payment.Id}/capture", null, ct);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        await ProblemDetailsAssert.IsProblemDetailsAsync(response, 409, ct);
         Assert.Equal("Pending", await GetStatusAsync(payment.Id, ct));
     }
 

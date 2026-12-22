@@ -24,8 +24,8 @@ internal static class ProviderCallbackEndpoints
     }
 
     // Providers retry a callback until they get a 2xx answer. Duplicates and moves that are no longer
-    // valid are therefore answered with 200 (the service logs them as ignored); only an unknown
-    // reference gets 404, and a malformed body gets 400.
+    // valid are therefore answered with 200 (the service logs them as ignored). An unknown reference
+    // gets 404, a malformed body 400, and a concurrency conflict 409 so that the provider retries.
     private static async Task<IResult> HandleCallbackAsync(
         ProviderCallbackRequest request,
         PaymentService paymentService,
@@ -66,6 +66,17 @@ internal static class ProviderCallbackEndpoints
             request.Reason,
             cancellationToken);
 
-        return result.Status == PaymentOperationStatus.NotFound ? Results.NotFound() : Results.Ok();
+        return result.Status switch
+        {
+            PaymentOperationStatus.NotFound => Results.NotFound(),
+
+            // Not applied: answer with an error on purpose, so the provider retries the callback later.
+            PaymentOperationStatus.Conflict => Results.Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "The payment was changed by another request.",
+                detail: "The result was not applied. Retry the callback later."),
+
+            _ => Results.Ok(),
+        };
     }
 }

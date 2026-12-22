@@ -7,6 +7,9 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
 {
     public const string Schema = "payments";
 
+    // Named so the payment service can recognise a race on the history sequence (unique violation).
+    public const string StatusChangeSequenceIndexName = "IX_payment_status_changes_PaymentId_Sequence";
+
     public DbSet<Payment> Payments => Set<Payment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -33,6 +36,10 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
                 .WithOne()
                 .HasForeignKey(c => c.PaymentId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Optimistic concurrency: a shadow property mapped by Npgsql to the xmin system column.
+            // Every UPDATE of a payment then checks that the row has not changed since it was loaded.
+            entity.Property<uint>("Version").IsRowVersion();
         });
 
         modelBuilder.Entity<PaymentStatusChange>(entity =>
@@ -43,7 +50,9 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
             entity.Property(c => c.FromStatus).HasConversion<string>().HasMaxLength(20);
             entity.Property(c => c.ToStatus).HasConversion<string>().HasMaxLength(20);
             entity.Property(c => c.Reason).HasMaxLength(PaymentStatusChange.ReasonMaxLength);
-            entity.HasIndex(c => new { c.PaymentId, c.Sequence }).IsUnique();
+            entity.HasIndex(c => new { c.PaymentId, c.Sequence })
+                .IsUnique()
+                .HasDatabaseName(StatusChangeSequenceIndexName);
         });
     }
 }

@@ -44,6 +44,12 @@ namespace LedgerFlow.Payments.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Amount", "LedgerFlow.Payments.Domain.Payment.Amount#Money", b1 =>
                         {
                             b1.IsRequired();

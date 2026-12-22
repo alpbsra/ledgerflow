@@ -21,4 +21,7 @@ internal static partial class PaymentLog
 
     [LoggerMessage(EventId = 2006, Level = LogLevel.Warning, Message = "Provider result {Outcome} for reference {ProviderReference} ignored; payment is {Status}")]
     public static partial void ProviderResultIgnored(ILogger logger, string providerReference, ProviderOutcome outcome, PaymentStatus status);
+
+    [LoggerMessage(EventId = 2007, Level = LogLevel.Warning, Message = "Payment {PaymentKey} was modified concurrently; gave up after {Attempts} attempts")]
+    public static partial void PaymentConcurrencyConflict(ILogger logger, string paymentKey, int attempts);
 }

@@ -3,6 +3,7 @@ using LedgerFlow.Payments.Infrastructure;
 using LedgerFlow.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace LedgerFlow.Payments.Application;
 
@@ -13,6 +14,10 @@ internal sealed class PaymentService(
     PaymentsDbContext dbContext,
     ILogger<PaymentService> logger)
 {
+    // One retry: enough when two requests collide by chance; a second conflict means the payment
+    // is being changed repeatedly, and the caller is better off retrying later.
+    private const int MaxAttempts = 2;
+
     // Every change appends a history row numbered from the loaded history,
     // so a payment that will be changed must always be loaded with its history.
     private IQueryable<Payment> PaymentsWithHistory => dbContext.Payments.Include(p => p.StatusChanges);
@@ -35,7 +40,9 @@ internal sealed class PaymentService(
 
     public async Task<PaymentOperationResult> CaptureAsync(Guid paymentId, CancellationToken cancellationToken)
     {
-        var result = await ChangeStatusAsync(paymentId, PaymentStatus.Captured, payment => payment.Capture(), cancellationToken);
+        var result = await WithConcurrencyRetryAsync(
+            () => ChangeStatusAsync(paymentId, PaymentStatus.Captured, payment => payment.Capture(), cancellationToken),
+            paymentId.ToString());
         if (result.Status == PaymentOperationStatus.Ok)
         {
             PaymentLog.PaymentCaptured(logger, paymentId);
@@ -46,7 +53,9 @@ internal sealed class PaymentService(
 
     public async Task<PaymentOperationResult> VoidAsync(Guid paymentId, CancellationToken cancellationToken)
     {
-        var result = await ChangeStatusAsync(paymentId, PaymentStatus.Voided, payment => payment.Void(), cancellationToken);
+        var result = await WithConcurrencyRetryAsync(
+            () => ChangeStatusAsync(paymentId, PaymentStatus.Voided, payment => payment.Void(), cancellationToken),
+            paymentId.ToString());
         if (result.Status == PaymentOperationStatus.Ok)
         {
             PaymentLog.PaymentVoided(logger, paymentId);
@@ -57,7 +66,7 @@ internal sealed class PaymentService(
 
     // Called when the provider reports the bank's answer (today an HTTP callback, in Week 4 a queue message).
     // Providers retry, so a duplicate report is a normal case, not an error.
-    public async Task<PaymentOperationResult> ApplyProviderResultAsync(
+    public Task<PaymentOperationResult> ApplyProviderResultAsync(
         string providerReference,
         ProviderOutcome outcome,
         string? reason,
@@ -65,6 +74,54 @@ internal sealed class PaymentService(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(providerReference);
 
+        return WithConcurrencyRetryAsync(
+            () => ApplyProviderResultOnceAsync(providerReference, outcome, reason, cancellationToken),
+            providerReference);
+    }
+
+    // Retries the whole decision, never just the save: retrying the save would write
+    // the same stale change again, which is exactly the lost update we want to prevent.
+    private async Task<PaymentOperationResult> WithConcurrencyRetryAsync(
+        Func<Task<PaymentOperationResult>> attempt,
+        string paymentKey)
+    {
+        for (var attemptNumber = 1; ; attemptNumber++)
+        {
+            try
+            {
+                return await attempt();
+            }
+            catch (DbUpdateException exception) when (IsConcurrencyConflict(exception))
+            {
+                // The context still holds the stale payment. Without clearing it, the next query
+                // would hand back that same object from memory instead of reading fresh data.
+                dbContext.ChangeTracker.Clear();
+
+                if (attemptNumber == MaxAttempts)
+                {
+                    PaymentLog.PaymentConcurrencyConflict(logger, paymentKey, attemptNumber);
+                    return PaymentOperationResult.Conflict();
+                }
+            }
+        }
+    }
+
+    // Both mean "the payment changed since we loaded it": the version check failed (xmin),
+    // or the other request already wrote the history row with the sequence number we wanted.
+    private static bool IsConcurrencyConflict(DbUpdateException exception) =>
+        exception is DbUpdateConcurrencyException
+        || exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: PaymentsDbContext.StatusChangeSequenceIndexName,
+        };
+
+    private async Task<PaymentOperationResult> ApplyProviderResultOnceAsync(
+        string providerReference,
+        ProviderOutcome outcome,
+        string? reason,
+        CancellationToken cancellationToken)
+    {
         var payment = await PaymentsWithHistory
             .SingleOrDefaultAsync(p => p.ProviderReference == providerReference, cancellationToken);
         if (payment is null)

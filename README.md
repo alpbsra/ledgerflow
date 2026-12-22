@@ -160,6 +160,17 @@ dotnet run --project src/LedgerFlow.Host
 
 Log messages for domain events use `[LoggerMessage]` source generation. Event ids: 1000s for Orders, 2000s for Payments.
 
+| Event id | Level | Meaning |
+|---|---|---|
+| 2002 | Information | Payment submitted to the provider |
+| 2003 | Information | Payment captured |
+| 2004 | Information | Payment voided |
+| 2005 | Information | Provider result applied |
+| 2006 | Warning | Provider result ignored (duplicate, or no longer a valid move) |
+| 2007 | Warning | Payment modified concurrently; the request gave up after a retry |
+
+Event id 2001 is retired and not reused.
+
 ## API
 
 | Method | Path | Description | Responses |
@@ -167,9 +178,15 @@ Log messages for domain events use `[LoggerMessage]` source generation. Event id
 | `POST` | `/orders` | Create an order | `201` with a `Location` header, `400` for invalid input |
 | `GET` | `/orders/{id}` | Get an order by id | `200`, `404` |
 | `GET` | `/orders/ping` | Module health check | `200` |
-| `POST` | `/payments` | Create a payment for an order | `201` with a `Location` header, `400` for invalid input |
-| `GET` | `/payments/{id}` | Get a payment by id | `200`, `404` |
+| `POST` | `/payments` | Create a payment and submit it to the provider | `201` with status `Pending` and a `Location` header, `400` for invalid input |
+| `GET` | `/payments/{id}` | Get a payment by id (clients poll this for the result) | `200`, `404` |
+| `POST` | `/payments/{id}/capture` | Take the authorized amount | `200`, `404`, `409` if the payment is not `Authorized` or was changed concurrently |
+| `POST` | `/payments/{id}/void` | Release the authorization without taking money | `200`, `404`, `409` as for capture |
+| `POST` | `/payment-provider/callbacks` | Called by the payment provider with the bank's answer | `200` (also for duplicates and moves that are no longer valid), `400`, `404` for an unknown reference, `409` to ask the provider to retry |
 | `GET` | `/payments/ping` | Module health check | `200` |
+
+Every error response is a ProblemDetails body (`application/problem+json`) with a `traceId`.
+The middle part of the `traceId` is the trace id that appears in the log lines for that request.
 
 Example request:
 
@@ -181,11 +198,35 @@ POST /orders
 }
 ```
 
+## Payment lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Created: create payment
+    Created --> Pending: submitted to the provider
+    Pending --> Authorized: provider reports authorized
+    Pending --> Failed: provider reports failed
+    Authorized --> Captured: capture
+    Authorized --> Voided: void
+    Captured --> [*]
+    Voided --> [*]
+    Failed --> [*]
+```
+
+- **Authorized** means the bank holds the money; **Captured** means it was taken; **Voided**
+  means the hold was released and no money moved.
+- Every transition is stored in `payments.payment_status_changes`, numbered per payment.
+- Concurrent changes to a payment are detected with the PostgreSQL `xmin` row version and
+  retried once; see [ADR 0005](docs/adr/0005-payment-lifecycle.md).
+- Refunds will be a separate entity, built together with the ledger.
+
+The requests in `src/LedgerFlow.Host/payments.http` walk through the whole lifecycle.
+
 ## Conventions
 
 - Warnings are treated as errors (`Directory.Build.props`).
 
-- Tests are written before code where practical.
+- Every change ships with tests: unit tests for domain rules, integration tests for endpoints and persistence.
 
 - Decisions that are hard to reverse get an ADR in `docs/adr`.
 
@@ -196,6 +237,12 @@ POST /orders
 ## Known limitations
 
 - Payments does not verify that the referenced order exists. The two modules share no foreign key or code reference by design (see ADR 0001); the check will be added through a contract or an event.
+
+- The payment provider is a fake (`FakePaymentProvider`). Results arrive only when the callback endpoint is called, for example from `payments.http`.
+
+- The provider is called before the payment is saved, so a failed save can leave a payment the provider knows about and we do not. The transactional outbox will fix this.
+
+- Provider callbacks are not authenticated yet. Signature checks are planned.
 
 ## How AI is used in this project
 

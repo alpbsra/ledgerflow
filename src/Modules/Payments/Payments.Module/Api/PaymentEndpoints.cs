@@ -56,22 +56,26 @@ internal static class PaymentEndpoints
         Guid id,
         PaymentService paymentService,
         CancellationToken cancellationToken) =>
-        ToHttpResult(await paymentService.CaptureAsync(id, cancellationToken), "captured");
+        ToHttpResult(await paymentService.CaptureAsync(id, cancellationToken), id, "captured");
 
     private static async Task<IResult> VoidPaymentAsync(
         Guid id,
         PaymentService paymentService,
         CancellationToken cancellationToken) =>
-        ToHttpResult(await paymentService.VoidAsync(id, cancellationToken), "voided");
+        ToHttpResult(await paymentService.VoidAsync(id, cancellationToken), id, "voided");
 
-    private static IResult ToHttpResult(PaymentOperationResult result, string action) => result.Status switch
+    private static IResult ToHttpResult(PaymentOperationResult result, Guid paymentId, string action) => result.Status switch
     {
         PaymentOperationStatus.Ok => Results.Ok(ToResponse(result.Payment!)),
         PaymentOperationStatus.NotFound => Results.NotFound(),
         PaymentOperationStatus.NotAllowed => Results.Problem(
             statusCode: StatusCodes.Status409Conflict,
             title: "The payment's current status does not allow this action.",
-            detail: $"Payment {result.Payment!.Id} is {result.Payment!.Status} and cannot be {action}."),
+            detail: $"Payment {paymentId} is {result.Payment!.Status} and cannot be {action}."),
+        PaymentOperationStatus.Conflict => Results.Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "The payment was changed by another request.",
+            detail: $"Payment {paymentId} was changed while this request was processed. Reload it and try again."),
         _ => throw new InvalidOperationException($"Unexpected payment operation result: {result.Status}."),
     };
 

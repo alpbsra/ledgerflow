@@ -11,4 +11,6 @@ internal sealed record PaymentOperationResult(PaymentOperationStatus Status, Pay
     public static PaymentOperationResult NotAllowed(Payment payment) => new(PaymentOperationStatus.NotAllowed, payment);
 
     public static PaymentOperationResult AlreadyApplied(Payment payment) => new(PaymentOperationStatus.AlreadyApplied, payment);
+
+    public static PaymentOperationResult Conflict() => new(PaymentOperationStatus.Conflict, null);
 }

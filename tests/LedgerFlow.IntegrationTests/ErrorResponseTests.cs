@@ -6,7 +6,7 @@ namespace LedgerFlow.IntegrationTests;
 [Collection("api")]
 public sealed class ErrorResponseTests(LedgerFlowFactory factory)
 {
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly HttpClient _client = factory.CreateDefaultClient(new IdempotencyKeyHandler());
 
     [Theory]
     [InlineData("/payments/00000000-0000-0000-0000-000000000000")]

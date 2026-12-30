@@ -222,6 +222,24 @@ stateDiagram-v2
 
 The requests in `src/LedgerFlow.Host/payments.http` walk through the whole lifecycle.
 
+## Idempotency
+
+`POST /payments`, `POST /payments/{id}/capture` and `POST /payments/{id}/void` require an
+`Idempotency-Key` header: 1 to 255 characters, new for every new request (a UUID works well).
+Retrying a request with the same key is safe; it never runs twice.
+
+| Situation | Response |
+|---|---|
+| Header missing or invalid | `400` |
+| Same key, different request (method, path or body) | `422` |
+| Same key while the first request is still running | `409`, retry later |
+| Same key after the first request finished | The original response, with `Idempotent-Replayed: true` |
+
+Keys are kept for 24 hours. A request that ended in a validation error, a server error or a
+concurrency conflict (ProblemDetails `type` `urn:ledgerflow:problems:concurrency-conflict`)
+does not keep its key, so it can be retried with the same one. See
+[ADR 0006](docs/adr/0006-idempotency-keys.md).
+
 ## Conventions
 
 - Warnings are treated as errors (`Directory.Build.props`).
@@ -243,6 +261,8 @@ The requests in `src/LedgerFlow.Host/payments.http` walk through the whole lifec
 - The provider is called before the payment is saved, so a failed save can leave a payment the provider knows about and we do not. The transactional outbox will fix this.
 
 - Provider callbacks are not authenticated yet. Signature checks are planned.
+
+- Idempotency keys are not yet atomic with the change they protect: a crash in between leaves the key in progress (retries get `409`), and a server error after the change was saved lets a retry run again. See ADR 0006.
 
 ## How AI is used in this project
 

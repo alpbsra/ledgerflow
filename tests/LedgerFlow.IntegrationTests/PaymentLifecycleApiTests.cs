@@ -11,7 +11,7 @@ public sealed class PaymentLifecycleApiTests(LedgerFlowFactory factory)
 {
     private const string CallbacksUrl = "/payment-provider/callbacks";
 
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly HttpClient _client = factory.CreateDefaultClient(new IdempotencyKeyHandler());
 
     private sealed record PaymentDto(Guid Id, string Status, string? ProviderReference);
 

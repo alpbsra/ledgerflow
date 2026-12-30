@@ -28,7 +28,7 @@ Portfolio project, built as a modular monolith that is later split into services
 
 ## Working rules
 
-- Write the test first, then the code.
+- Every change ships with tests: unit tests for domain rules, integration tests for endpoints and persistence.
 
 - Explain trade-offs before making large changes.
 

@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using LedgerFlow.Payments.Api;
 using Microsoft.Extensions.Options;
 using LedgerFlow.Payments.Application;
+using LedgerFlow.Payments.Infrastructure.Idempotency;
 
 namespace LedgerFlow.Payments;
 
@@ -35,6 +36,7 @@ public static class PaymentsModule
         });
         services.AddSingleton<IPaymentProvider, FakePaymentProvider>();
         services.AddScoped<PaymentService>();
+        services.AddScoped<IdempotencyStore>();
         return services;
     }
 

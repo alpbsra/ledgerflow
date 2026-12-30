@@ -1,4 +1,5 @@
 ﻿using LedgerFlow.Payments.Domain;
+using LedgerFlow.Payments.Infrastructure.Idempotency;
 using Microsoft.EntityFrameworkCore;
 
 namespace LedgerFlow.Payments.Infrastructure;
@@ -11,6 +12,8 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
     public const string StatusChangeSequenceIndexName = "IX_payment_status_changes_PaymentId_Sequence";
 
     public DbSet<Payment> Payments => Set<Payment>();
+
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -53,6 +56,20 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
             entity.HasIndex(c => new { c.PaymentId, c.Sequence })
                 .IsUnique()
                 .HasDatabaseName(StatusChangeSequenceIndexName);
+        });
+
+        modelBuilder.Entity<IdempotencyRecord>(entity =>
+        {
+            entity.ToTable("idempotency_keys");
+            entity.HasKey(r => r.Key);
+            entity.Property(r => r.Key).HasMaxLength(IdempotencyRecord.KeyMaxLength);
+            entity.Property(r => r.RequestFingerprint).HasMaxLength(IdempotencyRecord.FingerprintLength);
+            entity.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+            entity.Property(r => r.ResponseLocation).HasMaxLength(IdempotencyRecord.LocationMaxLength);
+            entity.Property(r => r.ResponseContentType).HasMaxLength(IdempotencyRecord.ContentTypeMaxLength);
+
+            // Two requests restarting the same expired key: only one may win (see IdempotencyStore).
+            entity.Property<uint>("Version").IsRowVersion();
         });
     }
 }

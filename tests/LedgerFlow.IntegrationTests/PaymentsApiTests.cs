@@ -6,7 +6,7 @@ namespace LedgerFlow.IntegrationTests;
 [Collection("api")]
 public sealed class PaymentsApiTests(LedgerFlowFactory factory)
 {
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly HttpClient _client = factory.CreateDefaultClient(new IdempotencyKeyHandler());
 
     private sealed record PaymentDto(
         Guid Id, Guid OrderId, string Status, decimal Amount, string Currency, string? ProviderReference);

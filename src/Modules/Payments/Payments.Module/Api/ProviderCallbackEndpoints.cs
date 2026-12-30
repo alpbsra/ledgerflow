@@ -73,6 +73,7 @@ internal static class ProviderCallbackEndpoints
             // Not applied: answer with an error on purpose, so the provider retries the callback later.
             PaymentOperationStatus.Conflict => Results.Problem(
                 statusCode: StatusCodes.Status409Conflict,
+                type: PaymentProblemTypes.ConcurrencyConflict,
                 title: "The payment was changed by another request.",
                 detail: "The result was not applied. Retry the callback later."),
 

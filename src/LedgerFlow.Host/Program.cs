@@ -12,6 +12,14 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
+// Lets the idempotency filter read a request body again after model binding has consumed it.
+// Cheap: the body is only copied to a buffer when something reads it.
+app.Use((context, next) =>
+{
+    context.Request.EnableBuffering();
+    return next(context);
+});
+
 app.MapGet("/", () => "LedgerFlow is running");
 app.MapOrdersEndpoints();
 app.MapPaymentsEndpoints();

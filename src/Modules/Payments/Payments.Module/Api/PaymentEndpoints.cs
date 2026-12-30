@@ -15,10 +15,10 @@ internal static class PaymentEndpoints
     {
         ArgumentNullException.ThrowIfNull(group);
 
-        group.MapPost("/", CreatePaymentAsync);
+        group.MapPost("/", CreatePaymentAsync).RequireIdempotencyKey();
         group.MapGet("/{id:guid}", GetPaymentAsync).WithName("GetPayment");
-        group.MapPost("/{id:guid}/capture", CapturePaymentAsync);
-        group.MapPost("/{id:guid}/void", VoidPaymentAsync);
+        group.MapPost("/{id:guid}/capture", CapturePaymentAsync).RequireIdempotencyKey();
+        group.MapPost("/{id:guid}/void", VoidPaymentAsync).RequireIdempotencyKey();
     }
 
     private static async Task<IResult> CreatePaymentAsync(
@@ -74,6 +74,7 @@ internal static class PaymentEndpoints
             detail: $"Payment {paymentId} is {result.Payment!.Status} and cannot be {action}."),
         PaymentOperationStatus.Conflict => Results.Problem(
             statusCode: StatusCodes.Status409Conflict,
+            type: PaymentProblemTypes.ConcurrencyConflict,
             title: "The payment was changed by another request.",
             detail: $"Payment {paymentId} was changed while this request was processed. Reload it and try again."),
         _ => throw new InvalidOperationException($"Unexpected payment operation result: {result.Status}."),

@@ -1,9 +1,13 @@
 @host = http://localhost:5165
 
+# POST /payments, capture and void need an Idempotency-Key header. {{$guid}} makes a new one per send;
+# to try a retry, replace it with a fixed value and send the same request twice.
+
 ### Create a payment (any GUID as the order id for now). Starts as Pending with a fake provider reference.
 # @name createPayment
 POST {{host}}/payments
 Content-Type: application/json
+Idempotency-Key: {{$guid}}
 
 {
   "orderId": "0197a000-0000-7000-8000-000000000001",
@@ -35,13 +39,16 @@ Content-Type: application/json
 
 ### Capture (Authorized -> Captured). Returns 409 if the payment is not Authorized.
 POST {{host}}/payments/{{createPayment.response.body.$.id}}/capture
+Idempotency-Key: {{$guid}}
 
 ### Void (Authorized -> Voided). Returns 409 if the payment is not Authorized.
 POST {{host}}/payments/{{createPayment.response.body.$.id}}/void
+Idempotency-Key: {{$guid}}
 
 ### Invalid payment (should return 400)
 POST {{host}}/payments
 Content-Type: application/json
+Idempotency-Key: {{$guid}}
 
 {
   "orderId": "00000000-0000-0000-0000-000000000000",
